@@ -1,6 +1,6 @@
 use crate::audio_interface::AudioSpectrum;
-use crate::models::LightNode;
 use crate::effects::LightEffect;
+use crate::models::LightNode;
 use crate::stream::manager::LightState;
 use tokio::sync::mpsc;
 

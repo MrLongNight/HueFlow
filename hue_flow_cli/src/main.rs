@@ -71,6 +71,15 @@ async fn main() -> Result<()> {
     }
 }
 
+fn mask_secret(secret: &str) -> String {
+    if secret.len() <= 6 {
+        return "***".to_string();
+    }
+    let start = &secret[..3];
+    let end = &secret[secret.len() - 3..];
+    format!("{}***{}", start, end)
+}
+
 fn config_path() -> PathBuf {
     PathBuf::from(CONFIG_FILE)
 }
@@ -82,7 +91,22 @@ fn load_config() -> Result<HueConfig> {
 
 fn save_config(config: &HueConfig) -> Result<()> {
     let content = serde_json::to_string_pretty(config)?;
-    fs::write(config_path(), content)?;
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create(true).truncate(true).mode(0o600);
+        let mut file = options.open(config_path())?;
+        use std::io::Write;
+        file.write_all(content.as_bytes())?;
+    }
+
+    #[cfg(not(unix))]
+    {
+        fs::write(config_path(), content)?;
+    }
+
     Ok(())
 }
 
@@ -91,10 +115,13 @@ fn show_config() -> Result<()> {
         Ok(config) => {
             println!("📋 Current Configuration:");
             println!("   Bridge IP: {}", config.bridge_ip);
-            println!("   Username (hue-application-key): {}", config.username);
+            println!(
+                "   Username (hue-application-key): {}",
+                mask_secret(&config.username)
+            );
             println!(
                 "   Application ID (PSK Identity): {}",
-                config.application_id
+                mask_secret(&config.application_id)
             );
             println!("   Entertainment Group: {}", config.entertainment_group_id);
         }
@@ -199,13 +226,13 @@ async fn continue_registration(bridge_ip: &str) -> Result<()> {
 
     let mut config = config.context("Failed to register after 10 attempts. Please try again.")?;
     println!("✅ Registered successfully!");
-    println!("   Username: {}", config.username);
+    println!("   Username: {}", mask_secret(&config.username));
 
     // Fetch the application_id (required for DTLS PSK Identity)
     println!("🔑 Fetching application ID...");
     let app_id = HueClient::get_application_id(&config.bridge_ip, &config.username).await?;
     config.application_id = app_id.clone();
-    println!("   Application ID: {}", app_id);
+    println!("   Application ID: {}", mask_secret(&app_id));
 
     println!();
     println!("🎭 Loading entertainment groups...");
@@ -270,7 +297,7 @@ async fn run_stream(effect_name: &str) -> Result<()> {
     println!("   Entertainment Config ID (UUID): {}", group.id);
     println!(
         "   Application ID (PSK Identity): {}",
-        config.application_id
+        mask_secret(&config.application_id)
     );
 
     // Debug Channel Info
@@ -373,8 +400,8 @@ async fn run_stream(effect_name: &str) -> Result<()> {
 async fn run_test() -> Result<()> {
     let config = load_config().context("No configuration found. Run 'hueflow setup' first.")?;
     println!("🧪 Testing connection to Bridge at {}...", config.bridge_ip);
-    println!("   Using Username: {}", config.username);
-    println!("   Application ID: {}", config.application_id);
+    println!("   Using Username: {}", mask_secret(&config.username));
+    println!("   Application ID: {}", mask_secret(&config.application_id));
 
     println!("📂 Fetching entertainment groups...");
     let groups = get_entertainment_groups(&config).await?;
@@ -418,7 +445,7 @@ async fn run_static_test() -> Result<()> {
     println!("🧪 Static DTLS Test (Correct Protocol)...");
     println!(
         "   Application ID (PSK Identity): {}",
-        config.application_id
+        mask_secret(&config.application_id)
     );
 
     let groups = get_entertainment_groups(&config).await?;

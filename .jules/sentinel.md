@@ -1,0 +1,4 @@
+## 2024-05-24 - [Protect API Secrets and Configuration]
+**Vulnerability:** Hue application key and DTLS PSK identity (application ID) were exposed in plain text in console logs, and the local `hue_config.json` configuration file, which stores these secrets alongside the `client_key` DTLS PSK, lacked secure permissions (world-readable on UNIX).
+**Learning:** Hardcoded logs and default file permissions during prototyping often leak long-lived credentials. Since this CLI tool manages persistent application keys for local network IoT devices, it is a high-value target for lateral movement.
+**Prevention:** Always implement a `mask_secret` utility for logging sensitive data. Use `std::os::unix::fs::OpenOptionsExt` to explicitly set file permissions to `0o600` when saving configuration files containing credentials.
