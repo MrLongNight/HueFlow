@@ -1,6 +1,6 @@
 use crate::audio_interface::AudioSpectrum;
-use crate::models::LightNode;
 use crate::effects::LightEffect;
+use crate::models::LightNode;
 use crate::stream::manager::LightState;
 use tokio::sync::mpsc;
 
@@ -43,7 +43,7 @@ impl EntertainmentEngine {
                     for (id, (r, g, b)) in updates_map {
                         updates_vec.push(LightState { id, r, g, b });
                     }
-                    if let Err(_) = self.dtls_tx.send(updates_vec).await {
+                    if self.dtls_tx.send(updates_vec).await.is_err() {
                         break; // Receiver closed
                     }
                 }
