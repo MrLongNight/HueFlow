@@ -206,7 +206,7 @@ async fn continue_registration(bridge_ip: &str) -> Result<()> {
 
     let mut config = None;
     for attempt in 1..=10 {
-        match HueClient::register_user(&bridge_ip, "hueflow#device").await {
+        match HueClient::register_user(bridge_ip, "hueflow#device").await {
             Ok(cfg) => {
                 config = Some(cfg);
                 break;
